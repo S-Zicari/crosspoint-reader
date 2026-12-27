@@ -1,9 +1,12 @@
 #include "StatusBarSettingsActivity.h"
 
+#include <BoardConfig.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <I18n.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 
@@ -27,6 +30,8 @@ enum MenuItem {
   ITEM_TITLE,
   ITEM_BATTERY,
   ITEM_XTC_STATUS_BAR,
+  ITEM_SCREEN_SHIFT_X,
+  ITEM_SCREEN_SHIFT_Y,
   ITEM_CLOCK,  // RTC boards only
   ITEM_COUNT
 };
@@ -44,6 +49,8 @@ const StrId menuNames[FULL_MENU_ITEMS] = {
     StrId::STR_TITLE,
     StrId::STR_BATTERY,
     StrId::STR_XTC_STATUS_BAR,
+    StrId::STR_SCREEN_SHIFT_X,
+    StrId::STR_SCREEN_SHIFT_Y,
     StrId::STR_CLOCK,
 };
 
@@ -54,6 +61,20 @@ constexpr int XTC_STATUS_BAR_ITEMS = CrossPointSettings::XTC_STATUS_BAR_MODE_COU
 constexpr int STATUS_BAR_CLOCK_ITEMS = CrossPointSettings::STATUS_BAR_CLOCK_MODE_COUNT;
 
 const int verticalPreviewTextPadding = 40;
+
+// One pixel further, wrapping from the last value this board's insets allow back to the first.
+void stepScreenShift(uint8_t& setting, const int insetBefore, const int insetAfter) {
+  constexpr int zero = CrossPointSettings::SCREEN_SHIFT_MAX;
+  const int last = zero + std::min(zero, insetAfter);
+  setting = static_cast<uint8_t>(setting >= last ? zero - std::min(zero, insetBefore) : setting + 1);
+}
+
+std::string screenShiftText(const uint8_t setting) {
+  char text[8];
+  const int shift = setting - CrossPointSettings::SCREEN_SHIFT_MAX;
+  snprintf(text, sizeof(text), shift == 0 ? "%d" : "%+d", shift);
+  return text;
+}
 }  // namespace
 
 StatusBarSettingsActivity::StatusBarSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -145,6 +166,16 @@ void StatusBarSettingsActivity::handleSelection() {
                          SETTINGS.saveToFile();
                        });
       return;
+    case ITEM_SCREEN_SHIFT_X:
+      stepScreenShift(SETTINGS.screenShiftX, BoardConfig::ACTIVE.viewableInsets.left,
+                      BoardConfig::ACTIVE.viewableInsets.right);
+      UITheme::applyScreenShift(renderer);
+      break;
+    case ITEM_SCREEN_SHIFT_Y:
+      stepScreenShift(SETTINGS.screenShiftY, BoardConfig::ACTIVE.viewableInsets.top,
+                      BoardConfig::ACTIVE.viewableInsets.bottom);
+      UITheme::applyScreenShift(renderer);
+      break;
     case ITEM_CLOCK:
       SETTINGS.statusBarClock = (SETTINGS.statusBarClock + 1) % STATUS_BAR_CLOCK_ITEMS;
       break;
@@ -164,6 +195,10 @@ std::string StatusBarSettingsActivity::rowValueText(const int index) {
       return I18N.get(STATUS_BAR_TITLE_IDS[SETTINGS.statusBarTitle]);
     case ITEM_XTC_STATUS_BAR:
       return I18N.get(XTC_STATUS_BAR_IDS[SETTINGS.xtcStatusBarMode]);
+    case ITEM_SCREEN_SHIFT_X:
+      return screenShiftText(SETTINGS.screenShiftX);
+    case ITEM_SCREEN_SHIFT_Y:
+      return screenShiftText(SETTINGS.screenShiftY);
     case ITEM_CLOCK:
       return I18N.get(STATUS_BAR_CLOCK_IDS[SETTINGS.statusBarClock]);
     default:
@@ -238,6 +273,14 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
                             renderer.getScreenHeight() - UITheme::getInstance().getStatusBarHeight() -
                                 metrics.buttonHintsHeight - verticalPreviewTextPadding,
                             tr(STR_PREVIEW));
+
+  // Outline the content area: the shift is right when the white outside it is the same on opposite sides. The top and
+  // bottom insets sit at the case edge, so those two sides are drawn further in.
+  constexpr int outlineInset = 6;
+  if (nav.selected == ITEM_SCREEN_SHIFT_X || nav.selected == ITEM_SCREEN_SHIFT_Y) {
+    const Rect area = UITheme::getContentArea(renderer);
+    renderer.drawRect(area.x, area.y + outlineInset, area.width, area.height - 2 * outlineInset, 2, true);
+  }
 
   renderer.displayBuffer();
 }

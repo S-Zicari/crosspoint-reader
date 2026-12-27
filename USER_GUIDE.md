@@ -248,6 +248,8 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Book Bar Only" - Show book progress (as bar)
   - "Full w/ Chapter Bar" - Show status bar with chapter progress (as bar)
 
+- **Screen Shift: Horizontal / Vertical** (Customise Status Bar): Panels do not sit in exactly the same place in every case. Each press moves the content one pixel (right or down, then back round from the other side); an outline shows the content area while either row is selected. The shift is right when the white outside the outline is the same on opposite sides. It applies in every reading orientation.
+
 - **Hide Battery %**: Configure where to suppress the battery percentage display in the status bar; the battery icon will still be shown:
   
   - "Never" (default) - Always show battery percentage
